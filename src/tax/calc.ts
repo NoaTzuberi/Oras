@@ -4,6 +4,7 @@ import { shiftBaseRate } from '../utils/shiftHelpers'
 import { taxConfigFor } from '.'
 import type { Bracket, TaxYearConfig } from './types'
 import { childAgeIn, pointsForChild, resolveParentColumn } from './children'
+import { componentLinesForMonth, sumComponentLines, type PayComponent, type PayComponentLine } from './payComponents'
 
 /** A calendar month, month 0–11 (like Date#getMonth). */
 export type TaxPeriod = { year: number; month: number }
@@ -153,14 +154,34 @@ export type TaxInfo = {
   healthInsurance: number
   pensionContribution: number
   pensionTaxCredit: number
+  /** This month's payslip components with their amounts, per job. */
+  payComponentLines: PayComponentLine[]
+  /** Income tax is calculated on this: taxableGross + taxable additions - deductible deductions. */
+  incomeTaxBase: number
+  /** Bituach Leumi + health are calculated on this: taxableGross + insured additions. */
+  insuredIncome: number
+  /** Additions paid as money (in net). */
+  componentCashAdditions: number
+  /** Value-only benefits (taxed when flagged, not in net). */
+  componentValueBenefits: number
+  /** Payslip deductions taken off net after tax (pension not included). */
+  componentDeductions: number
   netSalary: number
 }
 
 /**
  * Monthly withholding on the month's total, the way a payslip computes it.
  * All jobs are added together (as if the user coordinates tax between them).
+ * `shifts` are the month's shifts; `payComponents` are all of the user's
+ * components (each is applied only in the months it's active).
  */
-export const calcTaxInfo = (profile: UserProfile, shifts: Shift[], jobs: Job[], month: TaxPeriod): TaxInfo => {
+export const calcTaxInfo = (
+  profile: UserProfile,
+  shifts: Shift[],
+  jobs: Job[],
+  month: TaxPeriod,
+  payComponents: PayComponent[] = [],
+): TaxInfo => {
   const { config, exact } = taxConfigFor(month.year)
   const jobsById = new Map(jobs.map(j => [j.id, j]))
 
@@ -180,13 +201,25 @@ export const calcTaxInfo = (profile: UserProfile, shifts: Shift[], jobs: Job[], 
   pensionContribution = round2(pensionContribution)
   const tipsOutsidePayslip = round2(grossSalary - taxableGross)
 
+  // Payslip components. Taxable additions (cash or value) go into the tax
+  // base, BL-flagged ones into the BL base; only cash ones reach net.
+  // Deductions come off net after tax; a deductible share (union dues)
+  // lowers the income-tax base but not the BL base.
+  const payComponentLines = componentLinesForMonth(payComponents, shifts, month)
+  const components = sumComponentLines(payComponentLines)
+  const incomeTaxBase = round2(Math.max(0, taxableGross + components.taxableAdditions - components.taxDeductible))
+  const insuredIncome = round2(taxableGross + components.insuredAdditions)
+
   const creditPoints = calcCreditPoints(profile, month, config)
   const monthlyTaxCredit = round2(creditPoints * config.creditPointMonthly.value)
   const pensionCredit = pensionTaxCredit(pensionContribution, config)
-  const incomeTax = round2(Math.max(0, bracketTax(taxableGross, config.brackets.value) - monthlyTaxCredit - pensionCredit))
-  const { nationalInsurance, healthInsurance } = calcBituachLeumi(taxableGross, config)
+  const incomeTax = round2(Math.max(0, bracketTax(incomeTaxBase, config.brackets.value) - monthlyTaxCredit - pensionCredit))
+  const { nationalInsurance, healthInsurance } = calcBituachLeumi(insuredIncome, config)
 
-  const netSalary = round2(taxableGross - incomeTax - nationalInsurance - healthInsurance - pensionContribution + tipsOutsidePayslip)
+  const netSalary = round2(
+    taxableGross - incomeTax - nationalInsurance - healthInsurance - pensionContribution + tipsOutsidePayslip
+    + components.cashAdditions - components.deductions,
+  )
 
   return {
     taxYear: config.year,
@@ -201,6 +234,12 @@ export const calcTaxInfo = (profile: UserProfile, shifts: Shift[], jobs: Job[], 
     healthInsurance,
     pensionContribution,
     pensionTaxCredit: pensionCredit,
+    payComponentLines,
+    incomeTaxBase,
+    insuredIncome,
+    componentCashAdditions: components.cashAdditions,
+    componentValueBenefits: components.valueBenefits,
+    componentDeductions: components.deductions,
     netSalary,
   }
 }

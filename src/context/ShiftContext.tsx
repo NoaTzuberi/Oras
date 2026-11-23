@@ -8,6 +8,10 @@ import { calcTaxInfo, periodOf, type TaxInfo } from '../tax/calc'
 import { earlierUpdatesExpanded, shouldShowWhatsNew } from '../utils/whatsNew'
 import { childrenToStored, parseStoredChildren, type Child, type ParentColumn } from '../tax/children'
 import type { WeekPattern } from '../utils/overtime'
+import {
+  isPayComponentType, monthKey, planDelete, planEdit, planResume, planStop,
+  type PayComponent, type PayComponentInput, type PayComponentOp,
+} from '../tax/payComponents'
 
 export type Shift = {
   id: string
@@ -92,6 +96,17 @@ type ShiftsContextType = {
   jobs: Job[]
   addJob: (job: JobInput) => Promise<Job>
   updateJob: (id: string, job: JobInput) => Promise<void>
+  /** All of the user's payslip components, every job, past rows included. */
+  payComponents: PayComponent[]
+  addPayComponent: (component: PayComponentInput) => Promise<void>
+  /** Past months keep their net (see planEdit). */
+  editPayComponent: (component: PayComponent, changes: Partial<PayComponentInput>) => Promise<void>
+  /** "Stop from this month" and the active toggle off. */
+  stopPayComponent: (component: PayComponent) => Promise<void>
+  /** Active toggle back on. */
+  resumePayComponent: (component: PayComponent) => Promise<void>
+  /** "Delete, added by mistake": removes every version, past months change. */
+  deletePayComponent: (component: PayComponent) => Promise<void>
   lastUsedJobId: string | null
   userProfile: UserProfile
   setUserProfile: (profile: UserProfile) => Promise<void>
@@ -211,7 +226,50 @@ const rowToJob = (j: any): Job => ({
   overtimeEnabled: j.overtime_enabled ?? null,
   shortDayWeekday: numOrNull(j.short_day_weekday),
 })
+const rowToPayComponent = (c: any): PayComponent => ({
+  id: c.id,
+  jobId: c.job_id,
+  kind: c.kind,
+  type: isPayComponentType(c.type) ? c.type : 'other',
+  label: c.label ?? null,
+  amountType: c.amount_type,
+  amount: Number(c.amount),
+  monthlyCap: numOrNull(c.monthly_cap),
+  isCash: c.is_cash ?? null,
+  taxableIncome: c.taxable_income ?? null,
+  countsForBituachLeumi: c.counts_for_bituach_leumi ?? null,
+  taxDeductiblePct: numOrNull(c.tax_deductible_pct),
+  activeFrom: c.active_from,
+  activeTo: c.active_to ?? null,
+  previousId: c.previous_id ?? null,
+})
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+const payComponentToRow = (c: Partial<PayComponentInput>) => {
+  const row: Record<string, unknown> = {}
+  if (c.jobId !== undefined) row.job_id = c.jobId
+  if (c.kind !== undefined) row.kind = c.kind
+  if (c.type !== undefined) row.type = c.type
+  if (c.label !== undefined) row.label = c.label?.trim() || null
+  if (c.amountType !== undefined) row.amount_type = c.amountType
+  if (c.amount !== undefined) row.amount = c.amount
+  if (c.monthlyCap !== undefined) row.monthly_cap = c.monthlyCap
+  if (c.isCash !== undefined) row.is_cash = c.isCash
+  if (c.taxableIncome !== undefined) row.taxable_income = c.taxableIncome
+  if (c.countsForBituachLeumi !== undefined) row.counts_for_bituach_leumi = c.countsForBituachLeumi
+  if (c.taxDeductiblePct !== undefined) row.tax_deductible_pct = c.taxDeductiblePct
+  if (c.activeFrom !== undefined) row.active_from = c.activeFrom
+  if (c.activeTo !== undefined) row.active_to = c.activeTo
+  if (c.previousId !== undefined) row.previous_id = c.previousId
+  return row
+}
+
+/** PostgREST "table not in the schema cache" / Postgres "undefined table". */
+const isMissingTable = (error: { code?: string } | null) =>
+  error?.code === 'PGRST205' || error?.code === '42P01'
+
+/** The current month in the user's time zone, as stored ('YYYY-MM-01'). */
+const currentMonthKey = () => monthKey(periodOf(new Date()))
 
 // Old columns (used_150, is_shabbat_or_holiday, base_salary, total_earnings)
 // keep being written so older app versions still read correct data.
@@ -274,6 +332,7 @@ const ShiftsContext = createContext<ShiftsContextType | null>(null)
 export const ShiftsProvider = ({ children }: { children: ReactNode }) => {
   const [shifts, setShifts] = useState<Shift[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
+  const [payComponents, setPayComponents] = useState<PayComponent[]>([])
   const [storedLastJobId, setStoredLastJobId] = useState<string | null>(() => readLastJobId())
   const [userProfile, setUserProfileState] = useState<UserProfile>(defaultProfile)
   // undefined = unknown (not loaded, or the column doesn't exist yet): don't show
@@ -337,6 +396,23 @@ export const ShiftsProvider = ({ children }: { children: ReactNode }) => {
 
       if (jobsData) {
         setJobs(jobsData.map(rowToJob))
+      }
+
+      // Payslip components. A missing table (migration not run yet) = none.
+      const { data: componentsData, error: componentsError } = await supabase
+        .from('job_pay_components')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: true })
+
+      if (isMissingTable(componentsError)) {
+        // Deploy order is migration first, so make it visible, but net still works
+        reportError(new Error('job_pay_components table missing (migration 20261124120000 not run?)'))
+      } else if (componentsError) {
+        console.error('Pay components error:', componentsError)
+        reportError(componentsError)
+      } else if (componentsData) {
+        setPayComponents(componentsData.map(rowToPayComponent))
       }
 
       // Load profile
@@ -472,6 +548,100 @@ export const ShiftsProvider = ({ children }: { children: ReactNode }) => {
 
   const lastUsedJobId = pickLastUsedJobId(jobs, shifts, storedLastJobId)
 
+  /**
+   * Runs the ops in order (close the old row, then insert the new one). Not
+   * one transaction: if a later op fails, the earlier ones are reverted, so
+   * a failed edit doesn't leave a component stopped.
+   */
+  const applyPayComponentOps = async (ops: PayComponentOp[]) => {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw new Error('Not signed in')
+
+    const done: { op: PayComponentOp; before?: PayComponent; created?: PayComponent }[] = []
+    try {
+      for (const op of ops) {
+        if (op.op === 'insert') {
+          const { data, error } = await supabase
+            .from('job_pay_components')
+            .insert({ user_id: user.id, ...payComponentToRow(op.component) })
+            .select()
+            .single()
+          if (error) throw error
+          const created = rowToPayComponent(data)
+          setPayComponents(prev => [...prev, created])
+          done.push({ op, created })
+        } else if (op.op === 'update') {
+          const before = payComponents.find(c => c.id === op.id)
+          const { data, error } = await supabase
+            .from('job_pay_components')
+            .update(payComponentToRow(op.changes))
+            .eq('id', op.id)
+            .eq('user_id', user.id)
+            .select()
+            .single()
+          if (error) throw error
+          const updated = rowToPayComponent(data)
+          setPayComponents(prev => prev.map(c => c.id === op.id ? updated : c))
+          done.push({ op, before })
+        } else {
+          const { error } = await supabase
+            .from('job_pay_components')
+            .delete()
+            .eq('id', op.id)
+            .eq('user_id', user.id)
+          if (error) throw error
+          setPayComponents(prev => prev.filter(c => c.id !== op.id))
+          done.push({ op })
+        }
+      }
+    } catch (error) {
+      console.error('Error saving pay component:', error)
+      reportError(error)
+      // Undo what already went through (a delete is always the only op here)
+      for (const step of [...done].reverse()) {
+        try {
+          if (step.created) {
+            await supabase.from('job_pay_components').delete().eq('id', step.created.id).eq('user_id', user.id)
+            setPayComponents(prev => prev.filter(c => c.id !== step.created!.id))
+          } else if (step.before && step.op.op === 'update') {
+            const before = step.before
+            await supabase.from('job_pay_components').update(payComponentToRow(before)).eq('id', before.id).eq('user_id', user.id)
+            setPayComponents(prev => prev.map(c => c.id === before.id ? before : c))
+          }
+        } catch (revertError) {
+          reportError(revertError)
+        }
+      }
+      throw error
+    }
+  }
+
+  const addPayComponent = (component: PayComponentInput) =>
+    applyPayComponentOps([{ op: 'insert', component }])
+  const editPayComponent = (component: PayComponent, changes: Partial<PayComponentInput>) =>
+    applyPayComponentOps(planEdit(component, changes, currentMonthKey()))
+  const stopPayComponent = (component: PayComponent) =>
+    applyPayComponentOps(planStop(component, currentMonthKey()))
+  const resumePayComponent = (component: PayComponent) =>
+    applyPayComponentOps(planResume(component, currentMonthKey()))
+  // Every version in one query, so it's all or nothing
+  const deletePayComponent = async (component: PayComponent) => {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw new Error('Not signed in')
+    const ids = planDelete(component, payComponents).map(op => (op.op === 'delete' ? op.id : '')).filter(Boolean)
+    const { error } = await supabase
+      .from('job_pay_components')
+      .delete()
+      .in('id', ids)
+      .eq('user_id', user.id)
+    if (error) {
+      console.error('Error deleting pay component:', error)
+      reportError(error)
+      throw error
+    }
+    setPayComponents(prev => prev.filter(c => !ids.includes(c.id)))
+  }
+
   const deleteShift = async (id: string) => {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) throw new Error('Not signed in')
@@ -530,7 +700,7 @@ const filteredShifts = shifts.filter(shift => {
   )
 })
 
-  const taxInfo = calcTaxInfo(userProfile, filteredShifts, jobs, periodOf(selectedMonth))
+  const taxInfo = calcTaxInfo(userProfile, filteredShifts, jobs, periodOf(selectedMonth), payComponents)
 
   // Users with shifts who haven't seen this version (see WHATS_NEW_RELEASED_AT)
   const whatsNewPending = shouldShowWhatsNew({
@@ -569,6 +739,13 @@ const filteredShifts = shifts.filter(shift => {
       addJob,
       updateJob,
       lastUsedJobId,
+
+      payComponents,
+      addPayComponent,
+      editPayComponent,
+      stopPayComponent,
+      resumePayComponent,
+      deletePayComponent,
 
       userProfile,
       setUserProfile,
