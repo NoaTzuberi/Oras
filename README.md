@@ -74,6 +74,21 @@ The application provides a clear financial overview in a centralized dashboard, 
 
 ---
 
+## 💎 Future premium features
+
+`src/features/registry.ts` lists features that may become paid later, each with `futurePremium: true | false`. There are no payments yet: `isFeatureAvailable(id)` returns `true` for everyone, and there are no badges in the UI.
+
+To make a feature premium later:
+
+1. Make sure the feature's UI and logic check `isFeatureAvailable('<id>')` before showing or running it.
+2. Add the user's plan (e.g. a `plan` column on `user_profiles`, set by the payment provider's webhook; additive migration).
+3. Change `isFeatureAvailable` to return `true` when the feature isn't `futurePremium` or the user's plan is premium.
+4. Add the badge / upgrade prompt (a visible change: preview and approval first).
+
+Users who lose access must keep their data: hide or lock the feature, never delete what they entered.
+
+---
+
 ## 🚀 Getting Started
 
 ```bash
