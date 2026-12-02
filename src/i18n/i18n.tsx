@@ -155,12 +155,14 @@ const resources = {
         hideArchived: "הסתר ארכיון",
         save: "שמור",
         cancel: "ביטול",
+        done: "סיום",
         errorNameRequired: "אנא הכנס שם לעבודה",
         errorRate: "שכר לשעה לא תקין",
         errorSaveFailed: "שגיאה בשמירת העבודה, נסה שוב",
-        pension: "הפרשה לפנסיה",
-        pensionHint: "ההפרשה יורדת מהנטו ומזכה ב-35% זיכוי ממס",
-        pensionPct: "אחוז הפרשת עובד",
+        pension: "חיסכון לפנסיה",
+        pensionHint: "חיסכון שלך. {{pct}}% יורדים מהמשכורת ונכנסים לקרן הפנסיה, והמעסיק מוסיף עוד. בזכות זה גם יורד לך קצת פחות מס.",
+        pensionPct: "כמה אחוז יורדים מהמשכורת שלך",
+        pensionOffHint: "כבוי: מהעבודה הזו לא יורד כסף לחיסכון לפנסיה.",
         pensionOn: "פנסיה {{pct}}%",
         pensionOff: "ללא פנסיה",
         errorPensionPct: "אחוז פנסיה לא תקין (0–20)",
@@ -187,6 +189,169 @@ const resources = {
         errorThreshold: "הזינו מספר שעות בין 1 ל-24",
         nightNote: "משמרת לילה: לפי החוק, כשלפחות שעתיים מהמשמרת הן בין 22:00 ל-06:00, יום העבודה הרגיל מתקצר ל-7 שעות. לכן השעות הנוספות מתחילות כבר אחרי 7 שעות, במקום אחרי אורך יום העבודה הרגיל שלך.",
         weekdayNames: ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"]
+      },
+
+      // Payslip lines per job (src/components/PayslipLines). Plain words:
+      // see src/i18n/glossary.md before changing.
+      payslip: {
+        title: "מה עוד יש בתלוש שלך?",
+        intro: "חוץ מהשעות, בתלוש יש עוד שורות שמשנות כמה כסף נכנס לך לחשבון. הוסיפו אותן כאן, כדי שהחישוב יתאים לתלוש.",
+        savesNow: "כל שינוי כאן נשמר מיד.",
+        empty: "הוסיפו את מה שמופיע בתלוש (נסיעות, ארוחות, ביטוחים...) כדי שנראה לך כמה באמת נכנס לחשבון.",
+        groupAdded: "מה נוסף לך",
+        groupSavings: "החיסכון שלך",
+        groupTaken: "מה יורד לך",
+        add: "+ להוסיף שורה מהתלוש",
+        active: "פעיל",
+        thisMonth: "החודש: ₪{{amount}}",
+        stoppedAfter: "הופסק אחרי {{month}}",
+        showStopped: "להציג מה שהופסק ({{count}})",
+        hideStopped: "להסתיר מה שהופסק",
+        afterSaveHint: "אחרי השמירה אפשר להוסיף כאן נסיעות, ארוחות, ביטוחים...",
+        jobSaved: "העבודה נשמרה ✓ עכשיו אפשר להוסיף מה עוד יש בתלוש: נסיעות, ארוחות, ביטוחים...",
+        errorSave: "לא הצלחנו לשמור. נסו שוב.",
+        edit: "עריכה",
+        treatment: {
+          cash: "נכנס לך לחשבון · יורד עליו מס",
+          card: "לא נכנס לחשבון (מקבלים בכרטיס) · אבל יורד עליו מס",
+          gift: "לא נכנס לחשבון (מקבלים מתנה) · אבל יורד עליו מס",
+          nonCash: "לא נכנס לחשבון (לא בכסף) · אבל יורד עליו מס",
+          noTax: "נכנס לך לחשבון · בלי מס",
+          deduction: "יורד לך מהמשכורת",
+          union: "יורד לך מהמשכורת · {{pct}}% מזה מוריד לך מס",
+          savings: "יורד מהמשכורת ונכנס לחיסכון שלך"
+        },
+        live: {
+          added: "בערך ₪{{amount}} מזה נכנסים לך לחשבון",
+          valueTax: "בגלל זה יורד לך החודש בערך ₪{{amount}} מס",
+          unionSaved: "זה מוריד לך החודש בערך ₪{{amount}} מס"
+        },
+        picker: {
+          title: "מה מופיע בתלוש?",
+          added: "נוסף לך למשכורת",
+          savings: "החיסכון שלך",
+          taken: "יורד לך מהמשכורת"
+        },
+        types: {
+          travel: {
+            name: "נסיעות",
+            desc: "המעסיק מחזיר לך על הנסיעות לעבודה, לפי כל יום שעבדת. הכסף נכנס לך לחשבון, ויורד עליו מס. לפי החוק המעסיק חייב להחזיר עד ₪22.60 ליום (אפשר יותר)."
+          },
+          meals: {
+            name: "ארוחות (סיבוס, תן ביס)",
+            desc: "הכסף בכרטיס הארוחות לא נכנס לחשבון, אבל המדינה רואה בו הכנסה, אז יורד עליו מס.",
+            note: "אם מקבלים את זה בכסף ולא בכרטיס, הפעילו \"נכנס לחשבון\" למטה."
+          },
+          recuperation: {
+            name: "דמי הבראה",
+            desc: "תוספת שמגיעה לך אחרי שנה בעבודה. היא נכנסת לך לחשבון, ויורד עליה מס. בדרך כלל משלמים אותה פעם בשנה. יש מקומות שמשלמים כל חודש."
+          },
+          bonus: {
+            name: "בונוס",
+            desc: "נכנס לך לחשבון, ויורד עליו מס."
+          },
+          holiday_gift: {
+            name: "שי לחג",
+            desc: "מתנה או שובר לחג. הוא לא נכנס לחשבון, אבל המדינה רואה בו הכנסה, אז יורד עליו מס.",
+            note: "הרבה מעסיקים משלמים את המס הזה במקומך. אם כך אצלך, כבו את שני המתגים של המס למטה."
+          },
+          other_addition: {
+            name: "תוספת אחרת",
+            desc: "כל תוספת אחרת בתלוש. בדרך כלל היא נכנסת לך לחשבון, ויורד עליה מס."
+          },
+          keren_hishtalmut: {
+            name: "קרן השתלמות",
+            desc: "חיסכון שלך. 2.5% יורדים מהמשכורת ונכנסים לקרן, והמעסיק מוסיף עוד. הכסף נשאר שלך."
+          },
+          disability_insurance: {
+            name: "ביטוח אובדן כושר עבודה",
+            desc: "ביטוח שמשלם לך אם אין לך אפשרות לעבוד בגלל מחלה או פציעה. אם הוא יורד לך מהמשכורת, הוסיפו את הסכום.",
+            note: "הרבה פעמים הביטוח הזה כבר כלול בפנסיה, או שהמעסיק משלם עליו. הוסיפו אותו רק אם יש לו שורה נפרדת בתלוש."
+          },
+          health_insurance: {
+            name: "ביטוח בריאות",
+            desc: "ביטוח בריאות דרך העבודה. אם הוא יורד לך מהמשכורת, הוסיפו את הסכום.",
+            note: "אם המעסיק משלם עליו, הוא יכול להופיע בתלוש כהכנסה שיורד עליה מס. במקרה כזה הוסיפו אותו ב\"תוספת אחרת\", וכבו את \"נכנס לחשבון\"."
+          },
+          life_insurance: {
+            name: "ביטוח חיים",
+            desc: "אם הוא יורד לך מהמשכורת, הוסיפו את הסכום.",
+            note: "על חלק מהסכום אפשר לקבל החזר מס. אנחנו לא מחשבים אותו כאן. אפשר לבקש אותו בסוף השנה."
+          },
+          union_dues: {
+            name: "דמי חבר / ועד עובדים",
+            desc: "יורד לך מהמשכורת. חצי מהסכום מוריד לך קצת מס.",
+            note: "לחברי ארגון ההנחה במס יכולה להיות קצת שונה, אז זו הערכה."
+          },
+          loan_repayment: {
+            name: "החזר הלוואה",
+            desc: "יורד לך מהמשכורת. לא משנה את המס."
+          },
+          meals_deduction: {
+            name: "השתתפות בארוחות",
+            desc: "החלק שלך בתשלום על הארוחות. יורד לך מהמשכורת."
+          },
+          other_deduction: {
+            name: "משהו אחר שיורד",
+            desc: "כל סכום אחר שיורד לך מהמשכורת."
+          }
+        },
+        form: {
+          name: "שם (לא חובה)",
+          how: "איך מחשבים את הסכום?",
+          amountTypes: {
+            per_workday: "לכל יום עבודה",
+            monthly: "סכום קבוע בחודש",
+            percent_of_base: "% מהשכר על השעות (בלי תוספות)",
+            per_hour: "לכל שעה",
+            one_time: "פעם אחת"
+          },
+          noExtrasInfo: "בלי תוספת שבת, שעות נוספות וטיפים",
+          oneTimeMonth: "באיזה חודש?",
+          amount: "סכום",
+          cap: "לכל היותר בחודש (לא חובה)",
+          capHint: "למשל: נסיעות עד ₪400 בחודש",
+          capLine: "לכל היותר בחודש: ₪{{amount}}",
+          percentLine: "{{pct}}% מהשכר על השעות (בלי תוספות)",
+          advanced: "איך זה משפיע על המס (למתקדמים)",
+          isCash: "נכנס לחשבון",
+          isCashHint: "כבוי = מקבלים בכרטיס או כמתנה, לא בכסף",
+          taxable: "יורד עליו מס הכנסה",
+          bl: "יורד עליו ביטוח לאומי ובריאות",
+          deductiblePct: "כמה מזה מוריד לך מס (%)",
+          source: "לפי מה קבענו? {{site}}",
+          reset: "להחזיר להגדרה הרגילה",
+          editNote: "השינוי חל מהחודש הזה. החודשים הקודמים לא משתנים.",
+          errorAmount: "צריך סכום של 0 ומעלה",
+          errorPct: "צריך אחוז בין 0 ל-100"
+        },
+        remove: {
+          title: "להסיר את \"{{name}}\"?",
+          stop: "להפסיק מהחודש הזה",
+          stopSub: "החודשים הקודמים לא משתנים.",
+          delete: "למחוק, הוספתי בטעות",
+          deleteSub: "יימחק מכל החודשים, אז גם הסכומים של חודשים קודמים ישתנו.",
+          confirmDelete: "למחוק את \"{{name}}\" מכל החודשים? הסכום שנכנס לך לחשבון ישתנה בכל חודש מ-{{from}} ועד היום.",
+          addedThisMonth: "להסיר את \"{{name}}\"? הוספת אותו החודש, אז החודשים הקודמים לא משתנים.",
+          removeBtn: "להסיר",
+          deleteBtn: "למחוק",
+          cancel: "ביטול"
+        },
+        dashboard: {
+          title: "מה עוד בתלוש החודש",
+          notCash: "(לא בכסף)",
+          added: "נוסף ₪{{amount}}",
+          taken: "יורד ₪{{amount}}",
+          ofSavings: ", מזה ₪{{amount}} לחיסכון שלך",
+          subtitle: "כבר חישבנו את זה בסכום שנכנס לחשבון",
+          jobNote: "המס מחושב על כל העבודות יחד. כמה נכנס לחשבון רואים ב\"הכל\".",
+          deductionsSubtitle: "מס + ביטוח לאומי + בריאות + פנסיה + עוד מהתלוש"
+        },
+        sites: {
+          kolzchut: "כל זכות",
+          btl: "ביטוח לאומי",
+          gov: "אתר הממשלה (gov.il)"
+        }
       },
 
       shabbat: {
@@ -565,12 +730,14 @@ const resources = {
         hideArchived: "Hide archived",
         save: "Save",
         cancel: "Cancel",
+        done: "Done",
         errorNameRequired: "Please enter a job name",
         errorRate: "Invalid hourly rate",
         errorSaveFailed: "Couldn't save the job, please try again",
-        pension: "Pension contribution",
-        pensionHint: "Deducted from net; 35% of it comes back as a tax credit",
-        pensionPct: "Employee contribution %",
+        pension: "Pension savings",
+        pensionHint: "Your savings. {{pct}}% comes off your pay into your pension fund, and your employer adds more. You also pay a bit less tax because of it.",
+        pensionPct: "% taken from your pay",
+        pensionOffHint: "Off: nothing from this job goes to pension savings.",
         pensionOn: "pension {{pct}}%",
         pensionOff: "no pension",
         errorPensionPct: "Invalid pension % (0–20)",
@@ -597,6 +764,169 @@ const resources = {
         errorThreshold: "Enter a number of hours between 1 and 24",
         nightNote: "Night shift: by law, when at least 2 hours of the shift fall between 22:00 and 06:00, the regular work day is shortened to 7 hours. So overtime starts after 7 hours instead of your regular day length.",
         weekdayNames: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+      },
+
+      // Payslip lines per job (src/components/PayslipLines). Plain words:
+      // see src/i18n/glossary.md before changing.
+      payslip: {
+        title: "What else is on your payslip?",
+        intro: "Besides your hours, your payslip has other lines that change how much money reaches your account. Add them here so our numbers match your payslip.",
+        savesNow: "Changes here are saved right away.",
+        empty: "Add what's on your payslip (travel, meals, insurance...) so we can show what really reaches your account.",
+        groupAdded: "Added to your pay",
+        groupSavings: "Your savings",
+        groupTaken: "Taken from your pay",
+        add: "+ Add a payslip line",
+        active: "On",
+        thisMonth: "This month: ₪{{amount}}",
+        stoppedAfter: "Stopped after {{month}}",
+        showStopped: "Show stopped lines ({{count}})",
+        hideStopped: "Hide stopped lines",
+        afterSaveHint: "After you save, you can add travel, meals, insurance and more here.",
+        jobSaved: "Job saved ✓ Now you can add what else is on your payslip: travel, meals, insurance...",
+        errorSave: "Couldn't save. Please try again.",
+        edit: "Edit",
+        treatment: {
+          cash: "Goes into your account · tax is taken from it",
+          card: "Not paid into your account (you get it on a card) · but tax is taken from it",
+          gift: "Not paid into your account (you get it as a gift) · but tax is taken from it",
+          nonCash: "Not paid into your account (not as money) · but tax is taken from it",
+          noTax: "Goes into your account · no tax",
+          deduction: "Comes off your pay",
+          union: "Comes off your pay · {{pct}}% of it lowers your tax",
+          savings: "Comes off your pay into your savings"
+        },
+        live: {
+          added: "About ₪{{amount}} of it reaches your account",
+          valueTax: "Because of it, about ₪{{amount}} tax is taken this month",
+          unionSaved: "This month it lowers your tax by about ₪{{amount}}"
+        },
+        picker: {
+          title: "What's on your payslip?",
+          added: "Added to your pay",
+          savings: "Your savings",
+          taken: "Taken from your pay"
+        },
+        types: {
+          travel: {
+            name: "Travel",
+            desc: "Your employer pays you back for getting to work, for each day you worked. It goes into your account, and tax is taken from it. By law your employer must pay back up to ₪22.60 a day (they can pay more)."
+          },
+          meals: {
+            name: "Meals (Cibus, Ten Bis)",
+            desc: "Meal card money doesn't go into your account, but the state counts it as income, so tax is taken for it.",
+            note: "If you get it as money, not on a card, turn on \"Goes into my account\" below."
+          },
+          recuperation: {
+            name: "Recuperation pay (havra'a)",
+            desc: "Extra pay you get after a year at work. It goes into your account, and tax is taken from it. It's usually paid once a year. Some employers pay it monthly."
+          },
+          bonus: {
+            name: "Bonus",
+            desc: "Goes into your account, and tax is taken from it."
+          },
+          holiday_gift: {
+            name: "Holiday gift",
+            desc: "A gift or voucher for the holidays. It doesn't go into your account, but the state counts it as income, so tax is taken for it.",
+            note: "Many employers pay this tax for you. If yours does, turn off both tax switches below."
+          },
+          other_addition: {
+            name: "Something else added",
+            desc: "Any other extra on your payslip. Usually it goes into your account, and tax is taken from it."
+          },
+          keren_hishtalmut: {
+            name: "Savings fund (keren hishtalmut)",
+            desc: "Your savings. 2.5% comes off your pay into the fund, and your employer adds more. The money stays yours."
+          },
+          disability_insurance: {
+            name: "Disability insurance",
+            desc: "Insurance that pays you if illness or injury stops you from working. If it comes off your pay, add the amount.",
+            note: "It's often already part of your pension, or your employer pays for it. Add it only if it has its own line on your payslip."
+          },
+          health_insurance: {
+            name: "Health insurance",
+            desc: "Health insurance through work. If it comes off your pay, add the amount.",
+            note: "If your employer pays for it, it can show on your payslip as income that's taxed. Then add it as \"Something else added\" and turn off \"Goes into my account\"."
+          },
+          life_insurance: {
+            name: "Life insurance",
+            desc: "If it comes off your pay, add the amount.",
+            note: "You may get part of it back as a tax refund. We don't calculate it here. You can claim it after the year ends."
+          },
+          union_dues: {
+            name: "Union fees",
+            desc: "Comes off your pay. Half of it lowers your tax a little.",
+            note: "For union members the tax saving can be a bit different, so this is an estimate."
+          },
+          loan_repayment: {
+            name: "Loan repayment",
+            desc: "Comes off your pay. Doesn't change your tax."
+          },
+          meals_deduction: {
+            name: "Your share of meals",
+            desc: "Your part of the meal cost. Comes off your pay."
+          },
+          other_deduction: {
+            name: "Something else taken off",
+            desc: "Any other amount that comes off your pay."
+          }
+        },
+        form: {
+          name: "Name (optional)",
+          how: "How is it counted?",
+          amountTypes: {
+            per_workday: "For each day worked",
+            monthly: "Same amount every month",
+            percent_of_base: "% of your pay for hours (no extras)",
+            per_hour: "For each hour",
+            one_time: "Just once"
+          },
+          noExtrasInfo: "Without Shabbat pay, overtime and tips",
+          oneTimeMonth: "Which month?",
+          amount: "Amount",
+          cap: "At most per month (optional)",
+          capHint: "e.g. travel up to ₪400 a month",
+          capLine: "At most per month: ₪{{amount}}",
+          percentLine: "{{pct}}% of your pay for hours (no extras)",
+          advanced: "How this affects tax (advanced)",
+          isCash: "Goes into my account",
+          isCashHint: "Off = you get it on a card or as a gift, not as money",
+          taxable: "Income tax is taken from it",
+          bl: "National Insurance and health tax are taken from it",
+          deductiblePct: "How much of it lowers your tax (%)",
+          source: "Where this comes from: {{site}}",
+          reset: "Back to the usual setting",
+          editNote: "The change starts this month. Earlier months stay the same.",
+          errorAmount: "Enter an amount of 0 or more",
+          errorPct: "Enter a percentage from 0 to 100"
+        },
+        remove: {
+          title: "Remove \"{{name}}\"?",
+          stop: "Stop from this month",
+          stopSub: "Earlier months stay the same.",
+          delete: "Delete, I added it by mistake",
+          deleteSub: "It's removed from every month, so the amounts for earlier months will change too.",
+          confirmDelete: "Delete \"{{name}}\" from every month? What reaches your account will change for every month from {{from}} until now.",
+          addedThisMonth: "Remove \"{{name}}\"? You added it this month, so earlier months stay the same.",
+          removeBtn: "Remove",
+          deleteBtn: "Delete",
+          cancel: "Cancel"
+        },
+        dashboard: {
+          title: "Also on your payslip this month",
+          notCash: "(not as money)",
+          added: "Added ₪{{amount}}",
+          taken: "Taken off ₪{{amount}}",
+          ofSavings: ", of which ₪{{amount}} goes to your savings",
+          subtitle: "Already counted in what reaches your account",
+          jobNote: "Tax is worked out for all your jobs together. See what reaches your account on \"All\".",
+          deductionsSubtitle: "Tax + insurance + pension + other payslip lines"
+        },
+        sites: {
+          kolzchut: "Kol Zchut",
+          btl: "National Insurance",
+          gov: "gov.il"
+        }
       },
 
       shabbat: {

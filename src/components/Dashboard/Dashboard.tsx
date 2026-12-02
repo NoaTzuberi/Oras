@@ -9,6 +9,7 @@ import { jobDisplayName } from '../../utils/jobs'
 import { NO_JOB_COLOR, jobColor } from '../../utils/jobColors'
 import { formatHM, formatMoney } from '../../utils/format'
 import { monthlyOvertime, type OvertimeByRate } from '../../utils/overtimeStats'
+import { PayslipLinesCard } from '../PayslipLines/PayslipLinesCard'
 import './Dashboard.css'
 
 // Same colors as the overtime parts of the shift timeline (PayBreakdownSection.css)
@@ -25,11 +26,18 @@ export const Dashboard = () => {
   const isProfileComplete = userProfile.gender !== null
   const { t } = useTranslation()
 
+  // Payslip lines that come off pay (keren hishtalmut, insurance...) count too
   const totalDeductions =
     taxInfo.incomeTax +
     taxInfo.nationalInsurance +
     taxInfo.healthInsurance +
-    taxInfo.pensionContribution
+    taxInfo.pensionContribution +
+    taxInfo.componentDeductions
+
+  // "All": every job's payslip lines; a job tab: that job's only
+  const payslipLines = selectedJob
+    ? taxInfo.payComponentLines.filter(l => l.jobId === selectedJob.id)
+    : taxInfo.payComponentLines
 
     const totalHours = filteredShifts.reduce((sum, shift) => sum + shift.hours, 0)
 
@@ -151,6 +159,11 @@ const averageHourlyRate =
           </div>
         )}
 
+        {/* Payslip lines (travel, savings, insurance...), on "All" and on each job tab */}
+        {payslipLines.length > 0 && (
+          <PayslipLinesCard lines={payslipLines} jobs={jobs} onJobTab={selectedJob !== null} />
+        )}
+
         {!selectedJob && <>
         {/* Net */}
         <div className="card card--net">
@@ -182,7 +195,7 @@ const averageHourlyRate =
           <h3>{t("dashboard.deductionsTitle")}</h3>
           <FitText className="card-value">₪{(Math.round(totalDeductions * 100) / 100).toLocaleString()}</FitText>
           <span className="card-subtitle">
-            {t("dashboard.deductionsSubtitle")}
+            {taxInfo.componentDeductions > 0 ? t("payslip.dashboard.deductionsSubtitle") : t("dashboard.deductionsSubtitle")}
           </span>
         </div>
         </>}

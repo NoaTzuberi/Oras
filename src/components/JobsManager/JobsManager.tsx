@@ -7,16 +7,24 @@ import { InlineError } from '../InlineError/InlineError'
 import { Switch } from '../Switch/Switch'
 import { jobTaxSettings } from '../../tax/calc'
 import { resolveOvertimeSettings, type WeekPattern } from '../../utils/overtime'
+import { PayslipLinesSection } from '../PayslipLines/PayslipLines'
 import './JobsManager.css'
 
 
 type EditorProps = {
+  /** The saved job being edited; NULL while adding a new one. */
+  job: Job | null
   initial: JobInput
   onSave: (job: JobInput) => Promise<void>
   onCancel: () => void
+  /**
+   * The job was just created in this editor: it's already saved, so a single
+   * "Done" (saves any later changes, then closes) replaces Cancel / Save.
+   */
+  justCreated?: boolean
 }
 
-const JobEditor = ({ initial, onSave, onCancel }: EditorProps) => {
+const JobEditor = ({ job, initial, onSave, onCancel, justCreated = false }: EditorProps) => {
   const { t, i18n } = useTranslation()
   // The default job's name is NULL: prefill the translated name so saving
   // stores it in the user's language.
@@ -124,32 +132,6 @@ const JobEditor = ({ initial, onSave, onCancel }: EditorProps) => {
 
       <Switch
         className="ui-switch-row--list"
-        checked={pensionActive}
-        onChange={setPensionActive}
-        label={t('jobs.pension')}
-        hint={t('jobs.pensionHint')}
-      />
-
-      {pensionActive && (
-        <label className="job-editor__field">
-          <span className="switch-hint">{t('jobs.pensionPct')}</span>
-          <div className="input-with-symbol">
-            <input
-              type="number"
-              className="settings-input"
-              value={pensionPct}
-              min={0}
-              max={20}
-              step={0.5}
-              onChange={e => setPensionPct(e.target.value)}
-            />
-            <span className="per-label">%</span>
-          </div>
-        </label>
-      )}
-
-      <Switch
-        className="ui-switch-row--list"
         checked={tipsInPayslip}
         onChange={setTipsInPayslip}
         label={t('jobs.tipsInPayslip')}
@@ -227,12 +209,21 @@ const JobEditor = ({ initial, onSave, onCancel }: EditorProps) => {
         </>
       )}
 
+      {/* Pension is edited here but saved with the job; payslip lines save right away */}
+      <PayslipLinesSection
+        job={job}
+        justCreated={justCreated}
+        pension={{ active: pensionActive, onActiveChange: setPensionActive, pct: pensionPct, onPctChange: setPensionPct }}
+      />
+
       {error && <InlineError>{error}</InlineError>}
 
       <div className="job-editor__actions">
-        <button className="job-btn job-btn--ghost" onClick={onCancel} disabled={saving}>{t('jobs.cancel')}</button>
+        {!justCreated && (
+          <button className="job-btn job-btn--ghost" onClick={onCancel} disabled={saving}>{t('jobs.cancel')}</button>
+        )}
         <button className="add-child-btn" onClick={handleSave} disabled={saving}>
-          {saving ? t('shiftForm.saving') : t('jobs.save')}
+          {saving ? t('shiftForm.saving') : justCreated ? t('jobs.done') : t('jobs.save')}
         </button>
       </div>
     </div>
@@ -244,6 +235,9 @@ export const JobsManager = () => {
   const { jobs, addJob, updateJob } = useShifts()
   // null = nothing open, 'new' = add form, otherwise the job id being edited
   const [editing, setEditing] = useState<string | null>(null)
+  // A job created in this visit: its editor stays open on the payslip section
+  const [justCreatedId, setJustCreatedId] = useState<string | null>(null)
+  const closeEditor = () => { setEditing(null); setJustCreatedId(null) }
   const [showArchived, setShowArchived] = useState(false)
   const [rowError, setRowError] = useState('')
 
@@ -263,9 +257,11 @@ export const JobsManager = () => {
     editing === job.id ? (
       <JobEditor
         key={job.id}
+        job={job}
         initial={toInput(job)}
-        onSave={async input => { await updateJob(job.id, input); setEditing(null) }}
-        onCancel={() => setEditing(null)}
+        onSave={async input => { await updateJob(job.id, input); closeEditor() }}
+        onCancel={closeEditor}
+        justCreated={justCreatedId === job.id}
       />
     ) : (
       <div key={job.id} className={`job-row ${job.archived ? 'job-row--archived' : ''}`}>
@@ -310,9 +306,15 @@ export const JobsManager = () => {
 
       {editing === 'new' ? (
         <JobEditor
+          job={null}
           initial={newJobDefaults}
-          onSave={async input => { await addJob(input); setEditing(null) }}
-          onCancel={() => setEditing(null)}
+          onSave={async input => {
+            // Keep it open on the saved job, so payslip lines can be added right away
+            const created = await addJob(input)
+            setJustCreatedId(created.id)
+            setEditing(created.id)
+          }}
+          onCancel={closeEditor}
         />
       ) : (
         <button className="add-child-btn job-add-btn" onClick={() => setEditing('new')}>{t('jobs.add')}</button>
